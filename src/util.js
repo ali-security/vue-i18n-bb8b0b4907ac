@@ -123,16 +123,60 @@ export function hasOwn (obj: Object | Array<*>, key: string): boolean {
   return hasOwnProperty.call(obj, key)
 }
 
+/**
+ * Get `obj[key]` only when `key` is an own property of `obj`, so that a key
+ * such as `constructor` does not read a property inherited from
+ * `Object.prototype`.
+ * The property is read before the check, so that a reactive `obj` tracks
+ * `key` even when it is missing.
+ */
+export function getOwn (obj: Object, key: string): any {
+  const value = obj[key]
+  return hasOwn(obj, key) ? value : undefined
+}
+
+/**
+ * Whether `key` is a property name of `Object.prototype`, such as `__proto__`,
+ * `constructor` or `toString`.
+ * On a plain object, such a key reads a built-in, and assigning to `__proto__`
+ * replaces the prototype.
+ */
+export function isObjectPrototypeKey (key: string): boolean {
+  return hasOwn(Object.prototype, key)
+}
+
+/**
+ * Whether `locale` can't be a key of the locale messages and formats.
+ * A property name of `Object.prototype`, such as `__proto__` or `constructor`,
+ * would read or replace a built-in object, so it is ignored with a warning.
+ */
+export function isUnsafeLocale (locale: Locale): boolean {
+  if (isObjectPrototypeKey(locale)) {
+    if (process.env.NODE_ENV !== 'production') {
+      warn(`Ignore '${locale}' locale: it is a property name of Object.prototype`)
+    }
+    return true
+  }
+  return false
+}
+
 export function merge (target: Object): Object {
   const output = Object(target)
+  // copying into `Object.prototype` would pollute every object
+  if (output === Object.prototype) {
+    throw new Error('Invalid value')
+  }
   for (let i = 1; i < arguments.length; i++) {
     const source = arguments[i]
     if (source !== undefined && source !== null) {
       let key
       for (key in source) {
-        if (hasOwn(source, key)) {
+        // `__proto__` is skipped: assigning it would replace the prototype of `output`
+        if (hasOwn(source, key) && key !== '__proto__') {
           if (isObject(source[key])) {
-            output[key] = merge(output[key], source[key])
+            // merge only into an own property, never into a built-in
+            // inherited from `Object.prototype` (e.g. `constructor`)
+            output[key] = merge(getOwn(output, key), source[key])
           } else {
             output[key] = source[key]
           }

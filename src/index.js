@@ -18,7 +18,9 @@ import {
   includes,
   merge,
   numberFormatKeys,
-  escapeParams
+  escapeParams,
+  getOwn,
+  isUnsafeLocale
 } from './util'
 import BaseFormatter from './format'
 import I18nPath from './path'
@@ -545,7 +547,7 @@ export default class VueI18n {
       path,
       messages,
       locale,
-      linked: (linkedKey: string) => this._interpolate(locale, messages[locale] || {}, linkedKey, null, interpolateMode, undefined, [linkedKey])
+      linked: (linkedKey: string) => this._interpolate(locale, getOwn(messages, locale) || {}, linkedKey, null, interpolateMode, undefined, [linkedKey])
     }
   }
 
@@ -679,7 +681,7 @@ export default class VueI18n {
     for (let i = 0; i < chain.length; i++) {
       const step = chain[i]
       res =
-        this._interpolate(step, messages[step], key, host, interpolateMode, args, [key])
+        this._interpolate(step, getOwn(messages, step), key, host, interpolateMode, args, [key])
       if (!isNull(res)) {
         if (step !== locale && process.env.NODE_ENV !== 'production' && !this._isSilentTranslationWarn(key) && !this._isSilentFallbackWarn(key)) {
           warn(("Fall back to translate the keypath '" + key + "' with '" + step + "' locale."))
@@ -785,7 +787,7 @@ export default class VueI18n {
 
   _te (key: Path, locale: Locale, messages: LocaleMessages, ...args: any): boolean {
     const _locale: Locale = parseArgs(...args).locale || locale
-    return this._exist(messages[_locale], key)
+    return this._exist(getOwn(messages, _locale), key)
   }
 
   te (key: Path, locale?: Locale): boolean {
@@ -793,10 +795,13 @@ export default class VueI18n {
   }
 
   getLocaleMessage (locale: Locale): LocaleMessageObject {
-    return looseClone(this._vm.messages[locale] || {})
+    return looseClone(getOwn(this._vm.messages, locale) || {})
   }
 
   setLocaleMessage (locale: Locale, message: LocaleMessageObject): void {
+    if (isUnsafeLocale(locale)) {
+      return
+    }
     if (this._warnHtmlInMessage === 'warn' || this._warnHtmlInMessage === 'error') {
       this._checkLocaleMessage(locale, this._warnHtmlInMessage, message)
     }
@@ -804,28 +809,38 @@ export default class VueI18n {
   }
 
   mergeLocaleMessage (locale: Locale, message: LocaleMessageObject): void {
+    if (isUnsafeLocale(locale)) {
+      return
+    }
     if (this._warnHtmlInMessage === 'warn' || this._warnHtmlInMessage === 'error') {
       this._checkLocaleMessage(locale, this._warnHtmlInMessage, message)
     }
+    const localeMessage = getOwn(this._vm.messages, locale)
     this._vm.$set(this._vm.messages, locale, merge(
-      typeof this._vm.messages[locale] !== 'undefined' && Object.keys(this._vm.messages[locale]).length
-        ? Object.assign({}, this._vm.messages[locale])
+      typeof localeMessage !== 'undefined' && Object.keys(localeMessage).length
+        ? Object.assign({}, localeMessage)
         : {},
       message
     ))
   }
 
   getDateTimeFormat (locale: Locale): DateTimeFormat {
-    return looseClone(this._vm.dateTimeFormats[locale] || {})
+    return looseClone(getOwn(this._vm.dateTimeFormats, locale) || {})
   }
 
   setDateTimeFormat (locale: Locale, format: DateTimeFormat): void {
+    if (isUnsafeLocale(locale)) {
+      return
+    }
     this._vm.$set(this._vm.dateTimeFormats, locale, format)
     this._clearDateTimeFormat(locale, format)
   }
 
   mergeDateTimeFormat (locale: Locale, format: DateTimeFormat): void {
-    this._vm.$set(this._vm.dateTimeFormats, locale, merge(this._vm.dateTimeFormats[locale] || {}, format))
+    if (isUnsafeLocale(locale)) {
+      return
+    }
+    this._vm.$set(this._vm.dateTimeFormats, locale, merge(getOwn(this._vm.dateTimeFormats, locale) || {}, format))
     this._clearDateTimeFormat(locale, format)
   }
 
@@ -850,13 +865,13 @@ export default class VueI18n {
     key: string
   ): ?DateTimeFormatResult {
     let _locale: Locale = locale
-    let formats: DateTimeFormat = dateTimeFormats[_locale]
+    let formats: DateTimeFormat = getOwn(dateTimeFormats, _locale)
 
     const chain = this._getLocaleChain(locale, fallback)
     for (let i = 0; i < chain.length; i++) {
       const current = _locale
       const step = chain[i]
-      formats = dateTimeFormats[step]
+      formats = getOwn(dateTimeFormats, step)
       _locale = step
       // fallback locale
       if (isNull(formats) || isNull(formats[key])) {
@@ -934,16 +949,22 @@ export default class VueI18n {
   }
 
   getNumberFormat (locale: Locale): NumberFormat {
-    return looseClone(this._vm.numberFormats[locale] || {})
+    return looseClone(getOwn(this._vm.numberFormats, locale) || {})
   }
 
   setNumberFormat (locale: Locale, format: NumberFormat): void {
+    if (isUnsafeLocale(locale)) {
+      return
+    }
     this._vm.$set(this._vm.numberFormats, locale, format)
     this._clearNumberFormat(locale, format)
   }
 
   mergeNumberFormat (locale: Locale, format: NumberFormat): void {
-    this._vm.$set(this._vm.numberFormats, locale, merge(this._vm.numberFormats[locale] || {}, format))
+    if (isUnsafeLocale(locale)) {
+      return
+    }
+    this._vm.$set(this._vm.numberFormats, locale, merge(getOwn(this._vm.numberFormats, locale) || {}, format))
     this._clearNumberFormat(locale, format)
   }
 
@@ -969,13 +990,13 @@ export default class VueI18n {
     options: ?NumberFormatOptions
   ): ?Object {
     let _locale: Locale = locale
-    let formats: NumberFormat = numberFormats[_locale]
+    let formats: NumberFormat = getOwn(numberFormats, _locale)
 
     const chain = this._getLocaleChain(locale, fallback)
     for (let i = 0; i < chain.length; i++) {
       const current = _locale
       const step = chain[i]
-      formats = numberFormats[step]
+      formats = getOwn(numberFormats, step)
       _locale = step
       // fallback locale
       if (isNull(formats) || isNull(formats[key])) {

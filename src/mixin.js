@@ -1,7 +1,23 @@
 /* @flow */
 
 import VueI18n from './index'
-import { isPlainObject, warn, error, merge } from './util'
+import { isPlainObject, warn, error, merge, isUnsafeLocale } from './util'
+
+/**
+ * Omit the locales that are property names of `Object.prototype`, such as
+ * `__proto__` or `constructor`, from locale messages: merging them would read
+ * or replace a built-in object, so they are ignored with a warning.
+ */
+function omitUnsafeLocales (messages: any): any {
+  if (!isPlainObject(messages)) { return messages }
+  const ret = {}
+  Object.keys(messages).forEach((locale: Locale) => {
+    if (!isUnsafeLocale(locale)) {
+      ret[locale] = messages[locale]
+    }
+  })
+  return ret
+}
 
 /**
  * Mixin
@@ -31,7 +47,7 @@ export default function defineMixin (bridge: boolean = false) {
               let localeMessages = options.i18n && options.i18n.messages ? options.i18n.messages : {}
               const __i18n = options.__i18nBridge || options.__i18n
               __i18n.forEach(resource => {
-                localeMessages = merge(localeMessages, JSON.parse(resource))
+                localeMessages = merge(localeMessages, omitUnsafeLocales(JSON.parse(resource)))
               })
               Object.keys(localeMessages).forEach((locale: Locale) => {
                 options.i18n.mergeLocaleMessage(locale, localeMessages[locale])
@@ -66,7 +82,7 @@ export default function defineMixin (bridge: boolean = false) {
               let localeMessages = options.i18n && options.i18n.messages ? options.i18n.messages : {}
               const __i18n = options.__i18nBridge || options.__i18n
               __i18n.forEach(resource => {
-                localeMessages = merge(localeMessages, JSON.parse(resource))
+                localeMessages = merge(localeMessages, omitUnsafeLocales(JSON.parse(resource)))
               })
               options.i18n.messages = localeMessages
             } catch (e) {
@@ -78,7 +94,7 @@ export default function defineMixin (bridge: boolean = false) {
 
           const { sharedMessages } = options.i18n
           if (sharedMessages && isPlainObject(sharedMessages)) {
-            options.i18n.messages = merge(options.i18n.messages, sharedMessages)
+            options.i18n.messages = merge(options.i18n.messages, omitUnsafeLocales(sharedMessages))
           }
 
           this._i18n = new VueI18n(options.i18n)
